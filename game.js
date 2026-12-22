@@ -228,8 +228,20 @@ function isInsideMicrometer(pos) {
 }
 
 function handleMouseDown(event) {
-  if (gameState.status !== "playing") return;
   const pos = getCanvasCoords(event);
+
+  if (gameState.status === "won" || gameState.status === "lost") {
+    const btnX = LOGICAL_WIDTH / 2 - 70;
+    const btnY = LOGICAL_HEIGHT / 2 + 18;
+    const btnW = 140;
+    const btnH = 36;
+    if (pos.x >= btnX && pos.x <= btnX + btnW && pos.y >= btnY && pos.y <= btnY + btnH) {
+      loadLevel(gameState.status === "won" ? 1 : gameState.currentLevel);
+    }
+    return;
+  }
+
+  if (gameState.status !== "playing") return;
   const { dial } = gameState;
 
   if (isInsideMicrometer(pos)) {
@@ -405,6 +417,10 @@ function update(dt) {
   }
 
   checkCollisions();
+
+  if (gameState.collisions.marbleSlag || gameState.levers.every(isLeverSubmerged)) {
+    gameState.status = "lost";
+  }
 
   for (const p of particles) {
     p.x += p.vx * dt;
@@ -874,19 +890,42 @@ function drawHUD() {
   ctx.fillStyle = warningColor;
   ctx.fillText(warningText, 22, 91);
 
-  if (gameState.status === "won") {
-    ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
-    ctx.fillRect(LOGICAL_WIDTH / 2 - 190, LOGICAL_HEIGHT / 2 - 40, 380, 80);
-    ctx.strokeStyle = "#22c55e";
+  if (gameState.status === "won" || gameState.status === "lost") {
+    const isWin = gameState.status === "won";
+    const cardW = 380;
+    const cardH = 140;
+    const cardX = LOGICAL_WIDTH / 2 - cardW / 2;
+    const cardY = LOGICAL_HEIGHT / 2 - cardH / 2;
+
+    ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+    ctx.fillRect(cardX, cardY, cardW, cardH);
+    ctx.strokeStyle = isWin ? "#22c55e" : "#ef4444";
     ctx.lineWidth = 2;
-    ctx.strokeRect(LOGICAL_WIDTH / 2 - 190, LOGICAL_HEIGHT / 2 - 40, 380, 80);
-    ctx.fillStyle = "#4ade80";
-    ctx.font = "bold 18px system-ui, sans-serif";
+    ctx.strokeRect(cardX, cardY, cardW, cardH);
+
     ctx.textAlign = "center";
-    ctx.fillText("Level 2 Complete!", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 6);
+    ctx.fillStyle = isWin ? "#4ade80" : "#f87171";
+    ctx.font = "bold 20px system-ui, sans-serif";
+    ctx.fillText(isWin ? "Victory! Foundry Cleared" : "Foundry Lost!", LOGICAL_WIDTH / 2, cardY + 36);
+
     ctx.fillStyle = "#cbd5e1";
     ctx.font = "13px system-ui, sans-serif";
-    ctx.fillText("Press R to replay", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 20);
+    ctx.fillText(
+      isWin ? "All bridges calibrated and crossed." : "The marble fell into the molten slag.",
+      LOGICAL_WIDTH / 2,
+      cardY + 62
+    );
+
+    // Instant Restart button
+    const btnX = LOGICAL_WIDTH / 2 - 70;
+    const btnY = LOGICAL_HEIGHT / 2 + 18;
+    const btnW = 140;
+    const btnH = 36;
+    ctx.fillStyle = isWin ? "#16a34a" : "#dc2626";
+    ctx.fillRect(btnX, btnY, btnW, btnH);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 14px system-ui, sans-serif";
+    ctx.fillText("Restart (R)", LOGICAL_WIDTH / 2, btnY + 23);
     ctx.textAlign = "left";
   }
 }
