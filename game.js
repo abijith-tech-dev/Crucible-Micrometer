@@ -44,11 +44,11 @@ const gameState = {
     dragStartStep: 0,
   },
   bridgeSettings: [
-    { id: 1, x: 60, y: 300, width: 220, height: 14, tilt: 0 },
-    { id: 2, x: 350, y: 250, width: 240, height: 14, tilt: 0 },
-    { id: 3, x: 660, y: 290, width: 230, height: 14, tilt: 0 },
-    { id: 4, x: 230, y: 390, width: 190, height: 14, tilt: 0 },
-    { id: 5, x: 520, y: 375, width: 210, height: 14, tilt: 0 },
+    { id: 1, x: 60, y: 300, width: 220, height: 14, tilt: -0.08, targetTilt: 0, step: -4 },
+    { id: 2, x: 350, y: 250, width: 240, height: 14, tilt: 0.1, targetTilt: 0, step: 5 },
+    { id: 3, x: 660, y: 290, width: 230, height: 14, tilt: -0.06, targetTilt: 0, step: -3 },
+    { id: 4, x: 230, y: 390, width: 190, height: 14, tilt: 0, targetTilt: 0, step: 0 },
+    { id: 5, x: 520, y: 375, width: 210, height: 14, tilt: 0.08, targetTilt: 0, step: 4 },
   ],
   waterLevel: {
     y: 520,
@@ -98,11 +98,13 @@ function handleKeyDown(event) {
   if (!event.repeat && gameState.status === "playing") {
     if (event.code === "ArrowLeft" || event.code === "KeyA") {
       gameState.player.leverIndex = Math.max(0, gameState.player.leverIndex - 1);
+      syncDialFromSelectedBridge();
     } else if (event.code === "ArrowRight" || event.code === "KeyD") {
       gameState.player.leverIndex = Math.min(
         gameState.levers.length - 1,
         gameState.player.leverIndex + 1
       );
+      syncDialFromSelectedBridge();
     }
   }
 
@@ -121,11 +123,27 @@ function getCanvasCoords(event) {
   };
 }
 
-function applyDialToSelectedBridge() {
+function isBridgeAligned(bridge) {
+  return Math.abs(bridge.tilt - bridge.targetTilt) <= 0.025;
+}
+
+function getSelectedBridge() {
   const activeLever = gameState.levers[gameState.player.leverIndex];
-  if (!activeLever) return;
-  const bridge = gameState.bridgeSettings.find((b) => b.id === activeLever.bridgeId);
+  if (!activeLever) return null;
+  return gameState.bridgeSettings.find((b) => b.id === activeLever.bridgeId) || null;
+}
+
+function syncDialFromSelectedBridge() {
+  const bridge = getSelectedBridge();
   if (bridge) {
+    gameState.dial.step = bridge.step;
+  }
+}
+
+function applyDialToSelectedBridge() {
+  const bridge = getSelectedBridge();
+  if (bridge) {
+    bridge.step = gameState.dial.step;
     bridge.tilt = gameState.dial.step * gameState.dial.stepSize;
   }
 }
@@ -315,6 +333,7 @@ function drawMoltenSlag(time) {
 
 function drawBridges() {
   for (const b of gameState.bridgeSettings) {
+    const aligned = isBridgeAligned(b);
     ctx.save();
     const cx = b.x + b.width / 2;
     const cy = b.y + b.height / 2;
@@ -334,7 +353,7 @@ function drawBridges() {
     ctx.fillStyle = "#334155";
     ctx.fillRect(b.x, b.y, b.width, b.height);
 
-    ctx.fillStyle = "#64748b";
+    ctx.fillStyle = aligned ? "#22c55e" : "#f59e0b";
     ctx.fillRect(b.x, b.y, b.width, 3);
 
     ctx.strokeStyle = "#94a3b8";
@@ -508,11 +527,17 @@ function drawDial() {
   }
 
   // Label & step readout
+  const selectedBridge = getSelectedBridge();
+  const aligned = selectedBridge ? isBridgeAligned(selectedBridge) : false;
   const alignVal = (dial.step * dial.stepSize).toFixed(2);
-  ctx.fillStyle = "#e2e8f0";
+  ctx.fillStyle = aligned ? "#4ade80" : "#e2e8f0";
   ctx.font = "11px system-ui, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(`Micrometer: ${alignVal} rad`, dial.x, top - 4);
+  ctx.fillText(
+    aligned ? `Bridge ${selectedBridge.id}: ALIGNED` : `Bridge ${selectedBridge?.id ?? "-"}: ${alignVal} rad`,
+    dial.x,
+    top - 4
+  );
   ctx.fillStyle = "#94a3b8";
   ctx.fillText("Drag or Scroll", dial.x, top + dial.height + 14);
   ctx.textAlign = "left";
@@ -573,4 +598,5 @@ window.addEventListener("mousemove", handleMouseMove);
 window.addEventListener("mouseup", handleMouseUp);
 
 resizeCanvas();
+syncDialFromSelectedBridge();
 requestAnimationFrame(gameLoop);
