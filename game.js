@@ -644,6 +644,46 @@ function drawDial() {
   ctx.textAlign = "left";
 }
 
+function drawLevel1Guidance() {
+  if (gameState.currentLevel !== 1) return;
+
+  const bridge = getSelectedBridge();
+  const aligned = bridge ? isBridgeAligned(bridge) : false;
+
+  const boxW = 420;
+  const boxH = 56;
+  const boxX = (LOGICAL_WIDTH - boxW) / 2;
+  const boxY = 66;
+
+  ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+  ctx.fillRect(boxX, boxY, boxW, boxH);
+  ctx.strokeStyle = aligned ? "#22c55e" : "#38bdf8";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = aligned ? "#4ade80" : "#e2e8f0";
+  ctx.font = "bold 13px system-ui, sans-serif";
+  ctx.fillText(
+    aligned
+      ? "Bridge aligned! Watch the marble roll across."
+      : "Level 1: Calibrate the Bridge",
+    LOGICAL_WIDTH / 2,
+    boxY + 22
+  );
+
+  ctx.fillStyle = "#cbd5e1";
+  ctx.font = "12px system-ui, sans-serif";
+  ctx.fillText(
+    aligned
+      ? "Keep the bridge level until the marble reaches the other side."
+      : "Drag or scroll the Micrometer Dial (top-right) until the bridge turns green.",
+    LOGICAL_WIDTH / 2,
+    boxY + 42
+  );
+  ctx.textAlign = "left";
+}
+
 function drawHUD() {
   const waterPct = Math.round(
     ((gameState.waterLevel.maxY - gameState.waterLevel.y) /
@@ -702,6 +742,7 @@ function gameLoop(now) {
   drawMarble();
   drawPlayer();
   drawDial();
+  drawLevel1Guidance();
   drawHUD();
 
   requestAnimationFrame(gameLoop);
