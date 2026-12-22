@@ -30,12 +30,18 @@ const gameState = {
     color: "#38bdf8",
   },
   dial: {
-    x: 890,
-    y: 110,
-    radius: 28,
-    angle: 0,
+    x: 845,
+    y: 96,
+    width: 150,
+    height: 44,
+    step: 0,
+    minSteps: -10,
+    maxSteps: 10,
+    stepSize: 0.02, // radians per micrometer step
     isDragging: false,
     isHovered: false,
+    dragStartX: 0,
+    dragStartStep: 0,
   },
   bridgeSettings: [
     { id: 1, x: 60, y: 300, width: 220, height: 14, tilt: 0 },
@@ -120,37 +126,61 @@ function applyDialToSelectedBridge() {
   if (!activeLever) return;
   const bridge = gameState.bridgeSettings.find((b) => b.id === activeLever.bridgeId);
   if (bridge) {
-    bridge.tilt = Math.sin(gameState.dial.angle) * 0.25;
+    bridge.tilt = gameState.dial.step * gameState.dial.stepSize;
   }
+}
+
+function setMicrometerStep(newStep) {
+  const { dial } = gameState;
+  dial.step = Math.max(dial.minSteps, Math.min(dial.maxSteps, Math.round(newStep)));
+  applyDialToSelectedBridge();
+}
+
+function isInsideMicrometer(pos) {
+  const { dial } = gameState;
+  return (
+    pos.x >= dial.x - dial.width / 2 - 10 &&
+    pos.x <= dial.x + dial.width / 2 + 10 &&
+    pos.y >= dial.y - dial.height / 2 - 10 &&
+    pos.y <= dial.y + dial.height / 2 + 10
+  );
 }
 
 function handleMouseDown(event) {
   if (gameState.status !== "playing") return;
   const pos = getCanvasCoords(event);
   const { dial } = gameState;
-  const dist = Math.hypot(pos.x - dial.x, pos.y - dial.y);
 
-  if (dist <= dial.radius + 8) {
+  if (isInsideMicrometer(pos)) {
     dial.isDragging = true;
-    dial.angle = Math.atan2(pos.y - dial.y, pos.x - dial.x);
-    applyDialToSelectedBridge();
+    dial.dragStartX = pos.x;
+    dial.dragStartStep = dial.step;
   }
 }
 
 function handleMouseMove(event) {
   const pos = getCanvasCoords(event);
   const { dial } = gameState;
-  const dist = Math.hypot(pos.x - dial.x, pos.y - dial.y);
-  dial.isHovered = dist <= dial.radius + 8;
+  dial.isHovered = isInsideMicrometer(pos);
 
   if (dial.isDragging && gameState.status === "playing") {
-    dial.angle = Math.atan2(pos.y - dial.y, pos.x - dial.x);
-    applyDialToSelectedBridge();
+    const deltaSteps = (pos.x - dial.dragStartX) / 8;
+    setMicrometerStep(dial.dragStartStep + deltaSteps);
   }
 }
 
 function handleMouseUp() {
   gameState.dial.isDragging = false;
+}
+
+function handleWheel(event) {
+  if (gameState.status !== "playing") return;
+  const pos = getCanvasCoords(event);
+  if (isInsideMicrometer(pos)) {
+    event.preventDefault();
+    const dir = event.deltaY < 0 ? 1 : -1;
+    setMicrometerStep(gameState.dial.step + dir);
+  }
 }
 
 function update(dt) {
@@ -427,50 +457,64 @@ function drawMarble() {
 
 function drawDial() {
   const { dial } = gameState;
+  const left = dial.x - dial.width / 2;
+  const top = dial.y - dial.height / 2;
 
-  // Outer housing
+  // Housing panel
   ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
-  ctx.beginPath();
-  ctx.arc(dial.x, dial.y, dial.radius + 8, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Tick marks around dial
-  ctx.strokeStyle = "#475569";
+  ctx.fillRect(left - 10, top - 16, dial.width + 20, dial.height + 38);
+  ctx.strokeStyle = dial.isDragging || dial.isHovered ? "#38bdf8" : "#334155";
   ctx.lineWidth = 1.5;
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
+  ctx.strokeRect(left - 10, top - 16, dial.width + 20, dial.height + 38);
+
+  // Micrometer sleeve (fixed barrel with linear scale)
+  const sleeveW = dial.width * 0.52;
+  ctx.fillStyle = "#1e293b";
+  ctx.fillRect(left, dial.y - 10, sleeveW, 20);
+  ctx.strokeStyle = "#64748b";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(left, dial.y - 10, sleeveW, 20);
+
+  // Sleeve graduations
+  ctx.strokeStyle = "#94a3b8";
+  for (let i = 0; i <= 10; i++) {
+    const gx = left + 6 + (i / 10) * (sleeveW - 12);
+    const tickH = i % 5 === 0 ? 8 : 4;
     ctx.beginPath();
-    ctx.moveTo(dial.x + Math.cos(a) * (dial.radius + 2), dial.y + Math.sin(a) * (dial.radius + 2));
-    ctx.lineTo(dial.x + Math.cos(a) * (dial.radius + 6), dial.y + Math.sin(a) * (dial.radius + 6));
+    ctx.moveTo(gx, dial.y - 10);
+    ctx.lineTo(gx, dial.y - 10 + tickH);
     ctx.stroke();
   }
 
-  // Dial knob
-  ctx.fillStyle = dial.isDragging ? "#38bdf8" : dial.isHovered ? "#334155" : "#1e293b";
-  ctx.beginPath();
-  ctx.arc(dial.x, dial.y, dial.radius, 0, Math.PI * 2);
-  ctx.fill();
+  // Sliding screw-thimble
+  const norm = (dial.step - dial.minSteps) / (dial.maxSteps - dial.minSteps);
+  const thimbleX = left + sleeveW - 10 + norm * 16;
+  const thimbleW = 46;
 
-  ctx.strokeStyle = dial.isDragging || dial.isHovered ? "#7dd3fc" : "#64748b";
-  ctx.lineWidth = 2;
-  ctx.stroke();
+  ctx.fillStyle = dial.isDragging ? "#0284c7" : dial.isHovered ? "#475569" : "#334155";
+  ctx.fillRect(thimbleX, dial.y - 15, thimbleW, 30);
+  ctx.strokeStyle = dial.isDragging || dial.isHovered ? "#7dd3fc" : "#94a3b8";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(thimbleX, dial.y - 15, thimbleW, 30);
 
-  // Indicator line
-  ctx.strokeStyle = "#f8fafc";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(dial.x, dial.y);
-  ctx.lineTo(
-    dial.x + Math.cos(dial.angle) * (dial.radius - 5),
-    dial.y + Math.sin(dial.angle) * (dial.radius - 5)
-  );
-  ctx.stroke();
+  // Knurled thimble lines
+  ctx.strokeStyle = "rgba(226, 232, 240, 0.35)";
+  ctx.lineWidth = 1;
+  for (let kx = thimbleX + 6; kx < thimbleX + thimbleW - 4; kx += 5) {
+    ctx.beginPath();
+    ctx.moveTo(kx, dial.y - 13);
+    ctx.lineTo(kx, dial.y + 13);
+    ctx.stroke();
+  }
 
-  // Label
-  ctx.fillStyle = "#cbd5e1";
+  // Label & step readout
+  const alignVal = (dial.step * dial.stepSize).toFixed(2);
+  ctx.fillStyle = "#e2e8f0";
   ctx.font = "11px system-ui, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("Bridge Dial", dial.x, dial.y + dial.radius + 20);
+  ctx.fillText(`Micrometer: ${alignVal} rad`, dial.x, top - 4);
+  ctx.fillStyle = "#94a3b8";
+  ctx.fillText("Drag or Scroll", dial.x, top + dial.height + 14);
   ctx.textAlign = "left";
 }
 
@@ -524,6 +568,7 @@ window.addEventListener("keydown", handleKeyDown);
 window.addEventListener("keyup", handleKeyUp);
 window.addEventListener("resize", resizeCanvas);
 canvas.addEventListener("mousedown", handleMouseDown);
+canvas.addEventListener("wheel", handleWheel, { passive: false });
 window.addEventListener("mousemove", handleMouseMove);
 window.addEventListener("mouseup", handleMouseUp);
 
