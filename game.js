@@ -815,16 +815,39 @@ function drawHUD() {
       (gameState.waterLevel.maxY - gameState.waterLevel.minY)) *
       100
   );
+  const alignedCount = gameState.bridgeSettings.filter(isBridgeAligned).length;
+  const totalBridges = gameState.bridgeSettings.length;
+  const surgeSec = Math.ceil(Math.max(0, gameState.waterLevel.countdown));
 
-  ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
-  ctx.fillRect(12, 12, 340, 82);
+  const anySubmerged = gameState.levers.some(isLeverSubmerged);
+  let warningText = "Warnings: None";
+  let warningColor = "#64748b";
+  if (gameState.collisions.marbleSlag) {
+    warningText = "WARNING: Marble hit molten slag!";
+    warningColor = "#f87171";
+  } else if (anySubmerged) {
+    warningText = "WARNING: Lever submerged!";
+    warningColor = "#f87171";
+  } else if (surgeSec <= 3) {
+    warningText = `WARNING: Water surge in ${surgeSec}s!`;
+    warningColor = "#fbbf24";
+  }
+
+  ctx.fillStyle = "rgba(15, 23, 42, 0.8)";
+  ctx.fillRect(12, 12, 360, 92);
+  ctx.strokeStyle = "#334155";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(12, 12, 360, 92);
 
   ctx.fillStyle = "#e2e8f0";
   ctx.font = "13px system-ui, sans-serif";
-  ctx.fillText(`Level ${gameState.currentLevel}  |  Status: ${gameState.status}`, 22, 31);
+  ctx.fillText(
+    `Level ${gameState.currentLevel}  |  Aligned: ${alignedCount}/${totalBridges}  |  Status: ${gameState.status}`,
+    22,
+    31
+  );
 
   ctx.fillStyle = "#94a3b8";
-  const surgeSec = Math.ceil(Math.max(0, gameState.waterLevel.countdown));
   ctx.fillText(
     `Water: ${Math.max(0, Math.min(100, waterPct))}% (Surge in ${surgeSec}s)  |  A/D: Levers`,
     22,
@@ -845,8 +868,11 @@ function drawHUD() {
     ? `Bridge ${collisions.playerBridge}`
     : "None";
 
-  ctx.fillStyle = collisions.marbleSlag ? "#f87171" : "#38bdf8";
+  ctx.fillStyle = "#38bdf8";
   ctx.fillText(`Marble: ${marbleHit}  |  Player: ${playerHit}`, 22, 71);
+
+  ctx.fillStyle = warningColor;
+  ctx.fillText(warningText, 22, 91);
 
   if (gameState.status === "won") {
     ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
