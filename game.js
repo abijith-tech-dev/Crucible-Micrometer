@@ -133,6 +133,10 @@ function isBridgeAligned(bridge) {
   return Math.abs(bridge.tilt - bridge.targetTilt) <= 0.025;
 }
 
+function isLeverSubmerged(lever) {
+  return Boolean(lever && gameState.waterLevel.y <= lever.y - 6);
+}
+
 function getSelectedBridge() {
   const activeLever = gameState.levers[gameState.player.leverIndex];
   if (!activeLever) return null;
@@ -190,6 +194,8 @@ function checkCollisions() {
   );
 }
 function applyDialToSelectedBridge() {
+  const activeLever = gameState.levers[gameState.player.leverIndex];
+  if (!activeLever || isLeverSubmerged(activeLever)) return;
   const bridge = getSelectedBridge();
   if (bridge) {
     bridge.step = gameState.dial.step;
@@ -564,13 +570,14 @@ function drawParticles() {
 function drawLevers() {
   gameState.levers.forEach((lever, index) => {
     const isSelected = index === gameState.player.leverIndex;
+    const submerged = isLeverSubmerged(lever);
 
     // Lever base
-    ctx.fillStyle = isSelected ? "#38bdf8" : "#475569";
+    ctx.fillStyle = submerged ? "#334155" : isSelected ? "#38bdf8" : "#475569";
     ctx.fillRect(lever.x - 10, lever.y - 6, 20, 6);
 
     // Lever arm
-    ctx.strokeStyle = isSelected ? "#bae6fd" : "#94a3b8";
+    ctx.strokeStyle = submerged ? "#475569" : isSelected ? "#bae6fd" : "#94a3b8";
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(lever.x, lever.y - 6);
@@ -578,10 +585,18 @@ function drawLevers() {
     ctx.stroke();
 
     // Lever handle
-    ctx.fillStyle = lever.active ? "#22c55e" : "#f59e0b";
+    ctx.fillStyle = submerged ? "#64748b" : lever.active ? "#22c55e" : "#f59e0b";
     ctx.beginPath();
     ctx.arc(lever.x + (lever.active ? 10 : -10), lever.y - 24, 4, 0, Math.PI * 2);
     ctx.fill();
+
+    if (submerged) {
+      ctx.fillStyle = "#f87171";
+      ctx.font = "10px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("SUBMERGED", lever.x, lever.y - 30);
+      ctx.textAlign = "left";
+    }
   });
 }
 
@@ -680,14 +695,20 @@ function drawDial() {
   }
 
   // Label & step readout
+  const activeLever = gameState.levers[gameState.player.leverIndex];
+  const submerged = isLeverSubmerged(activeLever);
   const selectedBridge = getSelectedBridge();
   const aligned = selectedBridge ? isBridgeAligned(selectedBridge) : false;
   const alignVal = (dial.step * dial.stepSize).toFixed(2);
-  ctx.fillStyle = aligned ? "#4ade80" : "#e2e8f0";
+  ctx.fillStyle = submerged ? "#f87171" : aligned ? "#4ade80" : "#e2e8f0";
   ctx.font = "11px system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.fillText(
-    aligned ? `Bridge ${selectedBridge.id}: ALIGNED` : `Bridge ${selectedBridge?.id ?? "-"}: ${alignVal} rad`,
+    submerged
+      ? `Lever ${activeLever?.id ?? "-"}: SUBMERGED`
+      : aligned
+      ? `Bridge ${selectedBridge.id}: ALIGNED`
+      : `Bridge ${selectedBridge?.id ?? "-"}: ${alignVal} rad`,
     dial.x,
     top - 4
   );
