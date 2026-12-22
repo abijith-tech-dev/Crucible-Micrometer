@@ -29,6 +29,14 @@ const gameState = {
     moveSpeed: 520,
     color: "#38bdf8",
   },
+  dial: {
+    x: 890,
+    y: 110,
+    radius: 28,
+    angle: 0,
+    isDragging: false,
+    isHovered: false,
+  },
   bridgeSettings: [
     { id: 1, x: 60, y: 300, width: 220, height: 14, tilt: 0 },
     { id: 2, x: 350, y: 250, width: 240, height: 14, tilt: 0 },
@@ -97,6 +105,52 @@ function handleKeyDown(event) {
 
 function handleKeyUp(event) {
   keys.delete(event.code);
+}
+
+function getCanvasCoords(event) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: ((event.clientX - rect.left) / rect.width) * LOGICAL_WIDTH,
+    y: ((event.clientY - rect.top) / rect.height) * LOGICAL_HEIGHT,
+  };
+}
+
+function applyDialToSelectedBridge() {
+  const activeLever = gameState.levers[gameState.player.leverIndex];
+  if (!activeLever) return;
+  const bridge = gameState.bridgeSettings.find((b) => b.id === activeLever.bridgeId);
+  if (bridge) {
+    bridge.tilt = Math.sin(gameState.dial.angle) * 0.25;
+  }
+}
+
+function handleMouseDown(event) {
+  if (gameState.status !== "playing") return;
+  const pos = getCanvasCoords(event);
+  const { dial } = gameState;
+  const dist = Math.hypot(pos.x - dial.x, pos.y - dial.y);
+
+  if (dist <= dial.radius + 8) {
+    dial.isDragging = true;
+    dial.angle = Math.atan2(pos.y - dial.y, pos.x - dial.x);
+    applyDialToSelectedBridge();
+  }
+}
+
+function handleMouseMove(event) {
+  const pos = getCanvasCoords(event);
+  const { dial } = gameState;
+  const dist = Math.hypot(pos.x - dial.x, pos.y - dial.y);
+  dial.isHovered = dist <= dial.radius + 8;
+
+  if (dial.isDragging && gameState.status === "playing") {
+    dial.angle = Math.atan2(pos.y - dial.y, pos.x - dial.x);
+    applyDialToSelectedBridge();
+  }
+}
+
+function handleMouseUp() {
+  gameState.dial.isDragging = false;
 }
 
 function update(dt) {
@@ -371,6 +425,55 @@ function drawMarble() {
   ctx.stroke();
 }
 
+function drawDial() {
+  const { dial } = gameState;
+
+  // Outer housing
+  ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+  ctx.beginPath();
+  ctx.arc(dial.x, dial.y, dial.radius + 8, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Tick marks around dial
+  ctx.strokeStyle = "#475569";
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(dial.x + Math.cos(a) * (dial.radius + 2), dial.y + Math.sin(a) * (dial.radius + 2));
+    ctx.lineTo(dial.x + Math.cos(a) * (dial.radius + 6), dial.y + Math.sin(a) * (dial.radius + 6));
+    ctx.stroke();
+  }
+
+  // Dial knob
+  ctx.fillStyle = dial.isDragging ? "#38bdf8" : dial.isHovered ? "#334155" : "#1e293b";
+  ctx.beginPath();
+  ctx.arc(dial.x, dial.y, dial.radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = dial.isDragging || dial.isHovered ? "#7dd3fc" : "#64748b";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Indicator line
+  ctx.strokeStyle = "#f8fafc";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(dial.x, dial.y);
+  ctx.lineTo(
+    dial.x + Math.cos(dial.angle) * (dial.radius - 5),
+    dial.y + Math.sin(dial.angle) * (dial.radius - 5)
+  );
+  ctx.stroke();
+
+  // Label
+  ctx.fillStyle = "#cbd5e1";
+  ctx.font = "11px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("Bridge Dial", dial.x, dial.y + dial.radius + 20);
+  ctx.textAlign = "left";
+}
+
 function drawHUD() {
   const waterPct = Math.round(
     ((gameState.waterLevel.maxY - gameState.waterLevel.y) /
@@ -411,6 +514,7 @@ function gameLoop(now) {
   drawParticles();
   drawMarble();
   drawPlayer();
+  drawDial();
   drawHUD();
 
   requestAnimationFrame(gameLoop);
@@ -419,6 +523,9 @@ function gameLoop(now) {
 window.addEventListener("keydown", handleKeyDown);
 window.addEventListener("keyup", handleKeyUp);
 window.addEventListener("resize", resizeCanvas);
+canvas.addEventListener("mousedown", handleMouseDown);
+window.addEventListener("mousemove", handleMouseMove);
+window.addEventListener("mouseup", handleMouseUp);
 
 resizeCanvas();
 requestAnimationFrame(gameLoop);
