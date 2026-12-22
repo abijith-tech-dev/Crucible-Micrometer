@@ -105,6 +105,10 @@ function handleKeyDown(event) {
     event.preventDefault();
   }
 
+  if (!event.repeat && event.code === "KeyR") {
+    loadLevel(gameState.currentLevel);
+  }
+
   if (!event.repeat && gameState.status === "playing") {
     if (event.code === "ArrowLeft" || event.code === "KeyA") {
       gameState.player.leverIndex = Math.max(0, gameState.player.leverIndex - 1);
@@ -283,10 +287,10 @@ function loadLevel(levelNumber) {
     gameState.marble.vy = 0;
     gameState.marble.rollSpeed = 105;
     gameState.bridgeSettings = [
-      { id: 1, x: 60, y: 250, width: 200, height: 14, tilt: -0.08, targetTilt: 0, step: -4 },
-      { id: 2, x: 290, y: 280, width: 200, height: 14, tilt: 0.08, targetTilt: 0, step: 4 },
-      { id: 3, x: 520, y: 310, width: 200, height: 14, tilt: -0.06, targetTilt: 0, step: -3 },
-      { id: 4, x: 740, y: 340, width: 170, height: 14, tilt: 0.06, targetTilt: 0, step: 3 },
+      { id: 1, x: 60, y: 250, width: 200, height: 14, tilt: -0.04, targetTilt: 0, step: -2 },
+      { id: 2, x: 290, y: 280, width: 200, height: 14, tilt: 0.04, targetTilt: 0, step: 2 },
+      { id: 3, x: 520, y: 310, width: 200, height: 14, tilt: -0.04, targetTilt: 0, step: -2 },
+      { id: 4, x: 740, y: 340, width: 170, height: 14, tilt: 0.04, targetTilt: 0, step: 2 },
     ];
     gameState.levers = [
       { id: 1, x: 100, y: 250, bridgeId: 1, active: false },
@@ -295,9 +299,9 @@ function loadLevel(levelNumber) {
       { id: 4, x: 780, y: 340, bridgeId: 4, active: false },
     ];
     gameState.coolingCrusts = [
-      { x: 465, y: 256, width: 28, height: 24 },
+      { x: 465, y: 256, width: 24, height: 20 },
     ];
-    gameState.waterLevel = { y: 525, minY: 260, maxY: 525, interval: 10, countdown: 10, stepAmount: 32 };
+    gameState.waterLevel = { y: 525, minY: 260, maxY: 525, interval: 10, countdown: 10, stepAmount: 20 };
   }
 
   gameState.player.leverIndex = 0;
@@ -382,6 +386,12 @@ function update(dt) {
     const b1 = bridgeSettings[0];
     if (b1 && marble.x >= b1.x + b1.width && isBridgeAligned(b1)) {
       loadLevel(2);
+      return;
+    }
+  } else if (gameState.currentLevel === 2) {
+    const lastBridge = bridgeSettings[bridgeSettings.length - 1];
+    if (lastBridge && marble.x >= lastBridge.x + lastBridge.width && isBridgeAligned(lastBridge)) {
+      gameState.status = "won";
       return;
     }
   }
@@ -837,6 +847,22 @@ function drawHUD() {
 
   ctx.fillStyle = collisions.marbleSlag ? "#f87171" : "#38bdf8";
   ctx.fillText(`Marble: ${marbleHit}  |  Player: ${playerHit}`, 22, 71);
+
+  if (gameState.status === "won") {
+    ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+    ctx.fillRect(LOGICAL_WIDTH / 2 - 190, LOGICAL_HEIGHT / 2 - 40, 380, 80);
+    ctx.strokeStyle = "#22c55e";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(LOGICAL_WIDTH / 2 - 190, LOGICAL_HEIGHT / 2 - 40, 380, 80);
+    ctx.fillStyle = "#4ade80";
+    ctx.font = "bold 18px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Level 2 Complete!", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 6);
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "13px system-ui, sans-serif";
+    ctx.fillText("Press R to replay", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 20);
+    ctx.textAlign = "left";
+  }
 }
 
 let lastTime = performance.now();
