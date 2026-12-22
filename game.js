@@ -274,22 +274,28 @@ function loadLevel(levelNumber) {
       { id: 1, x: 260, y: 310, width: 420, height: 14, tilt: -0.06, targetTilt: 0, step: -3 },
     ];
     gameState.levers = [{ id: 1, x: 300, y: 310, bridgeId: 1, active: false }];
+    gameState.coolingCrusts = [];
     gameState.waterLevel = { y: 525, minY: 270, maxY: 525, interval: 10, countdown: 10, stepAmount: 24 };
   } else {
-    gameState.marble.x = 95;
-    gameState.marble.y = 240;
+    gameState.marble.x = 75;
+    gameState.marble.y = 220;
     gameState.marble.vx = 100;
     gameState.marble.vy = 0;
     gameState.marble.rollSpeed = 105;
     gameState.bridgeSettings = [
-      { id: 1, x: 80, y: 270, width: 240, height: 14, tilt: -0.08, targetTilt: 0, step: -4 },
-      { id: 2, x: 360, y: 300, width: 240, height: 14, tilt: 0.08, targetTilt: 0, step: 4 },
-      { id: 3, x: 640, y: 330, width: 240, height: 14, tilt: -0.06, targetTilt: 0, step: -3 },
+      { id: 1, x: 60, y: 250, width: 200, height: 14, tilt: -0.08, targetTilt: 0, step: -4 },
+      { id: 2, x: 290, y: 280, width: 200, height: 14, tilt: 0.08, targetTilt: 0, step: 4 },
+      { id: 3, x: 520, y: 310, width: 200, height: 14, tilt: -0.06, targetTilt: 0, step: -3 },
+      { id: 4, x: 740, y: 340, width: 170, height: 14, tilt: 0.06, targetTilt: 0, step: 3 },
     ];
     gameState.levers = [
-      { id: 1, x: 120, y: 270, bridgeId: 1, active: false },
-      { id: 2, x: 400, y: 300, bridgeId: 2, active: false },
-      { id: 3, x: 680, y: 330, bridgeId: 3, active: false },
+      { id: 1, x: 100, y: 250, bridgeId: 1, active: false },
+      { id: 2, x: 330, y: 280, bridgeId: 2, active: false },
+      { id: 3, x: 560, y: 310, bridgeId: 3, active: false },
+      { id: 4, x: 780, y: 340, bridgeId: 4, active: false },
+    ];
+    gameState.coolingCrusts = [
+      { x: 465, y: 256, width: 28, height: 24 },
     ];
     gameState.waterLevel = { y: 525, minY: 260, maxY: 525, interval: 10, countdown: 10, stepAmount: 32 };
   }
