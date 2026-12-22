@@ -10,10 +10,13 @@ const gameState = {
   currentLevel: 1,
   status: "playing", // "playing" | "paused" | "won" | "lost"
   marble: {
-    x: 140,
+    x: 75,
     y: 288,
+    vx: 95,
+    vy: 0,
     radius: 12,
-    speed: 220,
+    rollSpeed: 105,
+    angle: 0,
     color: "#e2e8f0",
   },
   levers: [
@@ -225,6 +228,44 @@ function update(dt) {
   waterLevel.y -= waterLevel.speed * dt;
   if (waterLevel.y < waterLevel.minY) {
     waterLevel.y = waterLevel.maxY;
+  }
+
+  // Marble rolling & gravity across bridges
+  const { marble, bridgeSettings } = gameState;
+  const gravity = 420;
+  marble.vy += gravity * dt;
+
+  const nextX = marble.x + marble.vx * dt;
+  const nextY = marble.y + marble.vy * dt;
+
+  let onAlignedBridge = false;
+  for (const b of bridgeSettings) {
+    if (nextX >= b.x && nextX <= b.x + b.width) {
+      const surfaceY = b.y - marble.radius;
+      if (marble.y <= surfaceY + 6 && nextY >= surfaceY && marble.vy >= 0) {
+        if (isBridgeAligned(b)) {
+          marble.y = surfaceY;
+          marble.vy = 0;
+          marble.vx = marble.rollSpeed;
+          onAlignedBridge = true;
+          break;
+        }
+      }
+    }
+  }
+
+  marble.x = nextX;
+  if (!onAlignedBridge) {
+    marble.y = nextY;
+  }
+  marble.angle += (marble.vx * dt) / marble.radius;
+
+  // Reset marble if it falls below the hall or crosses the far right
+  if (marble.y > LOGICAL_HEIGHT + marble.radius || marble.x > LOGICAL_WIDTH + marble.radius) {
+    marble.x = 75;
+    marble.y = 260;
+    marble.vx = marble.rollSpeed;
+    marble.vy = 0;
   }
 
   for (const p of particles) {
@@ -464,14 +505,28 @@ function drawPlayer() {
 
 function drawMarble() {
   const { marble } = gameState;
+  ctx.save();
+  ctx.translate(marble.x, marble.y);
+  ctx.rotate(marble.angle);
+
   ctx.fillStyle = marble.color;
   ctx.beginPath();
-  ctx.arc(marble.x, marble.y, marble.radius, 0, Math.PI * 2);
+  ctx.arc(0, 0, marble.radius, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.strokeStyle = "#0f172a";
   ctx.lineWidth = 2;
   ctx.stroke();
+
+  // Rolling indicator stripe
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-marble.radius + 3, 0);
+  ctx.lineTo(marble.radius - 3, 0);
+  ctx.stroke();
+
+  ctx.restore();
 }
 
 function drawDial() {
