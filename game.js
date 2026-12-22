@@ -6,24 +6,32 @@ const LOGICAL_HEIGHT = 540;
 
 const keys = new Set();
 
-const player = {
-  x: 140,
-  y: 288,
-  radius: 12,
-  speed: 220,
-  color: "#e2e8f0",
+const gameState = {
+  currentLevel: 1,
+  status: "playing", // "playing" | "paused" | "won" | "lost"
+  marble: {
+    x: 140,
+    y: 288,
+    radius: 12,
+    speed: 220,
+    color: "#e2e8f0",
+  },
+  bridgeSettings: [
+    { id: 1, x: 60, y: 300, width: 220, height: 14, tilt: 0 },
+    { id: 2, x: 350, y: 250, width: 240, height: 14, tilt: 0 },
+    { id: 3, x: 660, y: 290, width: 230, height: 14, tilt: 0 },
+    { id: 4, x: 230, y: 390, width: 190, height: 14, tilt: 0 },
+    { id: 5, x: 520, y: 375, width: 210, height: 14, tilt: 0 },
+  ],
+  waterLevel: {
+    y: 520,
+    minY: 270,
+    maxY: 525,
+    speed: 14, // pixels per second
+  },
 };
 
-// Narrow bridges spanning the smelting hall
-const bridges = [
-  { x: 60, y: 300, width: 220, height: 14 },
-  { x: 350, y: 250, width: 240, height: 14 },
-  { x: 660, y: 290, width: 230, height: 14 },
-  { x: 230, y: 390, width: 190, height: 14 },
-  { x: 520, y: 375, width: 210, height: 14 },
-];
-
-// Molten slag pools at the bottom and elevated trough
+// Molten slag pools at the bottom
 const slagPools = [
   { x: 0, y: 492, width: 320, height: 48 },
   { x: 410, y: 498, width: 260, height: 42 },
@@ -36,14 +44,6 @@ const crucibles = [
   { x: 530, y: 68, streamX: 530, targetY: 498 },
   { x: 830, y: 82, streamX: 830, targetY: 490 },
 ];
-
-// Rising water state
-const water = {
-  y: 520,
-  minY: 270,
-  maxY: 525,
-  speed: 14, // pixels per second
-};
 
 // Sparks & steam particles
 const particles = Array.from({ length: 45 }, () => ({
@@ -75,6 +75,9 @@ function handleKeyUp(event) {
 }
 
 function update(dt) {
+  if (gameState.status !== "playing") return;
+
+  const { marble, waterLevel } = gameState;
   let dx = 0;
   let dy = 0;
 
@@ -89,16 +92,16 @@ function update(dt) {
     dy *= inv;
   }
 
-  player.x += dx * player.speed * dt;
-  player.y += dy * player.speed * dt;
+  marble.x += dx * marble.speed * dt;
+  marble.y += dy * marble.speed * dt;
 
-  player.x = Math.max(player.radius, Math.min(LOGICAL_WIDTH - player.radius, player.x));
-  player.y = Math.max(player.radius, Math.min(LOGICAL_HEIGHT - player.radius, player.y));
+  marble.x = Math.max(marble.radius, Math.min(LOGICAL_WIDTH - marble.radius, marble.x));
+  marble.y = Math.max(marble.radius, Math.min(LOGICAL_HEIGHT - marble.radius, marble.y));
 
   // Rise water continuously, then reset for continuous observation
-  water.y -= water.speed * dt;
-  if (water.y < water.minY) {
-    water.y = water.maxY;
+  waterLevel.y -= waterLevel.speed * dt;
+  if (waterLevel.y < waterLevel.minY) {
+    waterLevel.y = waterLevel.maxY;
   }
 
   for (const p of particles) {
@@ -108,13 +111,12 @@ function update(dt) {
     if (p.life >= 1 || p.y < 60) {
       p.life = 0;
       p.x = Math.random() * LOGICAL_WIDTH;
-      p.y = Math.min(water.y, 490) - Math.random() * 20;
+      p.y = Math.min(waterLevel.y, 490) - Math.random() * 20;
     }
   }
 }
 
 function drawFoundryHall(time) {
-  // Background wall gradient
   const bgGrad = ctx.createLinearGradient(0, 0, 0, LOGICAL_HEIGHT);
   bgGrad.addColorStop(0, "#12161f");
   bgGrad.addColorStop(0.55, "#1b2230");
@@ -122,7 +124,6 @@ function drawFoundryHall(time) {
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
-  // Back wall vertical steel columns
   ctx.fillStyle = "#161b26";
   for (let x = 40; x < LOGICAL_WIDTH; x += 160) {
     ctx.fillRect(x, 0, 28, LOGICAL_HEIGHT);
@@ -131,7 +132,6 @@ function drawFoundryHall(time) {
     ctx.fillStyle = "#161b26";
   }
 
-  // Overhead gantry beams
   ctx.fillStyle = "#111622";
   ctx.fillRect(0, 24, LOGICAL_WIDTH, 26);
   ctx.strokeStyle = "#334155";
@@ -141,7 +141,6 @@ function drawFoundryHall(time) {
   ctx.lineTo(LOGICAL_WIDTH, 50);
   ctx.stroke();
 
-  // Diagonal truss bracing
   ctx.strokeStyle = "#273246";
   ctx.lineWidth = 3;
   for (let x = 0; x < LOGICAL_WIDTH; x += 60) {
@@ -152,7 +151,6 @@ function drawFoundryHall(time) {
     ctx.stroke();
   }
 
-  // Warm furnace glow on walls
   for (const c of crucibles) {
     const glow = ctx.createRadialGradient(c.streamX, 340, 10, c.streamX, 340, 220);
     glow.addColorStop(0, "rgba(255, 115, 29, 0.16)");
@@ -161,9 +159,7 @@ function drawFoundryHall(time) {
     ctx.fillRect(c.streamX - 220, 80, 440, 440);
   }
 
-  // Crucibles & pouring molten slag streams
   for (const c of crucibles) {
-    // Crucible body
     ctx.fillStyle = "#293245";
     ctx.beginPath();
     ctx.moveTo(c.x - 30, c.y - 24);
@@ -176,7 +172,6 @@ function drawFoundryHall(time) {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Molten slag stream
     const wobble = Math.sin(time * 6 + c.x) * 2.5;
     const streamGrad = ctx.createLinearGradient(c.streamX, c.y + 16, c.streamX, c.targetY);
     streamGrad.addColorStop(0, "#fef08a");
@@ -203,7 +198,6 @@ function drawMoltenSlag(time) {
     ctx.fillStyle = grad;
     ctx.fillRect(pool.x, pool.y, pool.width, pool.height);
 
-    // Animated slag crust/bubbles
     ctx.fillStyle = "rgba(254, 240, 138, 0.75)";
     for (let bx = pool.x + 18; bx < pool.x + pool.width - 15; bx += 38) {
       const pulse = Math.sin(time * 3.5 + bx * 0.1) * 2.5;
@@ -215,8 +209,14 @@ function drawMoltenSlag(time) {
 }
 
 function drawBridges() {
-  for (const b of bridges) {
-    // Support cables/struts
+  for (const b of gameState.bridgeSettings) {
+    ctx.save();
+    const cx = b.x + b.width / 2;
+    const cy = b.y + b.height / 2;
+    ctx.translate(cx, cy);
+    ctx.rotate(b.tilt);
+    ctx.translate(-cx, -cy);
+
     ctx.strokeStyle = "#475569";
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -226,15 +226,12 @@ function drawBridges() {
     ctx.lineTo(b.x + b.width - 14, 50);
     ctx.stroke();
 
-    // Bridge deck
     ctx.fillStyle = "#334155";
     ctx.fillRect(b.x, b.y, b.width, b.height);
 
-    // Top grate highlight
     ctx.fillStyle = "#64748b";
     ctx.fillRect(b.x, b.y, b.width, 3);
 
-    // Safety railing
     ctx.strokeStyle = "#94a3b8";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -245,14 +242,16 @@ function drawBridges() {
       ctx.lineTo(rx, b.y - 16);
     }
     ctx.stroke();
+    ctx.restore();
   }
 }
 
 function drawRisingWater(time) {
-  const waterHeight = LOGICAL_HEIGHT - water.y;
+  const { waterLevel } = gameState;
+  const waterHeight = LOGICAL_HEIGHT - waterLevel.y;
   if (waterHeight <= 0) return;
 
-  const waterGrad = ctx.createLinearGradient(0, water.y, 0, LOGICAL_HEIGHT);
+  const waterGrad = ctx.createLinearGradient(0, waterLevel.y, 0, LOGICAL_HEIGHT);
   waterGrad.addColorStop(0, "rgba(56, 189, 248, 0.42)");
   waterGrad.addColorStop(0.5, "rgba(14, 116, 144, 0.55)");
   waterGrad.addColorStop(1, "rgba(8, 47, 73, 0.72)");
@@ -260,25 +259,24 @@ function drawRisingWater(time) {
   ctx.fillStyle = waterGrad;
   ctx.beginPath();
   ctx.moveTo(0, LOGICAL_HEIGHT);
-  ctx.lineTo(0, water.y);
+  ctx.lineTo(0, waterLevel.y);
 
   for (let x = 0; x <= LOGICAL_WIDTH; x += 24) {
     const wave = Math.sin(x * 0.03 + time * 3.2) * 3;
-    ctx.lineTo(x, water.y + wave);
+    ctx.lineTo(x, waterLevel.y + wave);
   }
 
   ctx.lineTo(LOGICAL_WIDTH, LOGICAL_HEIGHT);
   ctx.closePath();
   ctx.fill();
 
-  // Water surface foam/highlight
   ctx.strokeStyle = "rgba(186, 230, 253, 0.75)";
   ctx.lineWidth = 2;
   ctx.beginPath();
   for (let x = 0; x <= LOGICAL_WIDTH; x += 24) {
     const wave = Math.sin(x * 0.03 + time * 3.2) * 3;
-    if (x === 0) ctx.moveTo(x, water.y + wave);
-    else ctx.lineTo(x, water.y + wave);
+    if (x === 0) ctx.moveTo(x, waterLevel.y + wave);
+    else ctx.lineTo(x, waterLevel.y + wave);
   }
   ctx.stroke();
 }
@@ -300,10 +298,11 @@ function drawParticles() {
   }
 }
 
-function drawPlayer() {
-  ctx.fillStyle = player.color;
+function drawMarble() {
+  const { marble } = gameState;
+  ctx.fillStyle = marble.color;
   ctx.beginPath();
-  ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+  ctx.arc(marble.x, marble.y, marble.radius, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.strokeStyle = "#0f172a";
@@ -312,13 +311,21 @@ function drawPlayer() {
 }
 
 function drawHUD() {
-  ctx.fillStyle = "rgba(15, 23, 42, 0.7)";
-  ctx.fillRect(12, 12, 260, 48);
+  const waterPct = Math.round(
+    ((gameState.waterLevel.maxY - gameState.waterLevel.y) /
+      (gameState.waterLevel.maxY - gameState.waterLevel.minY)) *
+      100
+  );
+
+  ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
+  ctx.fillRect(12, 12, 290, 64);
+
   ctx.fillStyle = "#e2e8f0";
   ctx.font = "13px system-ui, sans-serif";
-  ctx.fillText("Foundry Smelting Hall", 22, 31);
+  ctx.fillText(`Level ${gameState.currentLevel}  |  Status: ${gameState.status}`, 22, 31);
+
   ctx.fillStyle = "#94a3b8";
-  ctx.fillText("Move: WASD / Arrow Keys", 22, 49);
+  ctx.fillText(`Water: ${Math.max(0, Math.min(100, waterPct))}%  |  Move: WASD / Arrows`, 22, 51);
 }
 
 let lastTime = performance.now();
@@ -336,7 +343,7 @@ function gameLoop(now) {
   drawBridges();
   drawRisingWater(time);
   drawParticles();
-  drawPlayer();
+  drawMarble();
   drawHUD();
 
   requestAnimationFrame(gameLoop);
