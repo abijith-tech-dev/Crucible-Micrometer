@@ -10,25 +10,22 @@ const gameState = {
   currentLevel: 1,
   status: "playing", // "playing" | "paused" | "won" | "lost"
   marble: {
-    x: 75,
-    y: 288,
-    vx: 95,
+    x: 275,
+    y: 280,
+    vx: 90,
     vy: 0,
     radius: 12,
-    rollSpeed: 105,
+    rollSpeed: 95,
     angle: 0,
     color: "#e2e8f0",
   },
   levers: [
-    { id: 1, x: 110, y: 300, bridgeId: 1, active: false },
-    { id: 2, x: 390, y: 250, bridgeId: 2, active: false },
-    { id: 3, x: 710, y: 290, bridgeId: 3, active: false },
-    { id: 4, x: 560, y: 375, bridgeId: 5, active: false },
+    { id: 1, x: 300, y: 310, bridgeId: 1, active: false },
   ],
   player: {
     leverIndex: 0,
-    x: 110,
-    y: 300,
+    x: 300,
+    y: 310,
     moveSpeed: 520,
     color: "#38bdf8",
   },
@@ -47,17 +44,13 @@ const gameState = {
     dragStartStep: 0,
   },
   bridgeSettings: [
-    { id: 1, x: 60, y: 300, width: 220, height: 14, tilt: -0.08, targetTilt: 0, step: -4 },
-    { id: 2, x: 350, y: 250, width: 240, height: 14, tilt: 0.1, targetTilt: 0, step: 5 },
-    { id: 3, x: 660, y: 290, width: 230, height: 14, tilt: -0.06, targetTilt: 0, step: -3 },
-    { id: 4, x: 230, y: 390, width: 190, height: 14, tilt: 0, targetTilt: 0, step: 0 },
-    { id: 5, x: 520, y: 375, width: 210, height: 14, tilt: 0.08, targetTilt: 0, step: 4 },
+    { id: 1, x: 260, y: 310, width: 420, height: 14, tilt: -0.06, targetTilt: 0, step: -3 },
   ],
   waterLevel: {
-    y: 520,
+    y: 525,
     minY: 270,
     maxY: 525,
-    speed: 14, // pixels per second
+    speed: 6, // calm starter rise speed
   },
   collisions: {
     marbleBridge: null,
@@ -313,8 +306,8 @@ function update(dt) {
 
   // Reset marble if it falls below the hall or crosses the far right
   if (marble.y > LOGICAL_HEIGHT + marble.radius || marble.x > LOGICAL_WIDTH + marble.radius) {
-    marble.x = 75;
-    marble.y = 260;
+    marble.x = 275;
+    marble.y = 280;
     marble.vx = marble.rollSpeed;
     marble.vy = 0;
   }
