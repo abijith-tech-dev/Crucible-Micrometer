@@ -59,6 +59,14 @@ const gameState = {
     maxY: 525,
     speed: 14, // pixels per second
   },
+  collisions: {
+    marbleBridge: null,
+    marbleLever: null,
+    marbleSlag: false,
+    playerBridge: null,
+    playerLever: null,
+    playerSlag: false,
+  },
 };
 
 // Molten slag pools at the bottom
@@ -137,12 +145,55 @@ function getSelectedBridge() {
 }
 
 function syncDialFromSelectedBridge() {
+function applyDialToSelectedBridge() {
   const bridge = getSelectedBridge();
   if (bridge) {
     gameState.dial.step = bridge.step;
   }
 }
 
+function circleRectIntersects(cx, cy, cr, rx, ry, rw, rh) {
+  const closestX = Math.max(rx, Math.min(cx, rx + rw));
+  const closestY = Math.max(ry, Math.min(cy, ry + rh));
+  const dx = cx - closestX;
+  const dy = cy - closestY;
+  return dx * dx + dy * dy <= cr * cr;
+}
+
+function checkCollisions() {
+  const { marble, player, bridgeSettings, levers, collisions } = gameState;
+  const playerRadius = 9;
+  const playerCenterY = player.y - 18;
+
+  collisions.marbleBridge = null;
+  collisions.playerBridge = null;
+  for (const b of bridgeSettings) {
+    if (circleRectIntersects(marble.x, marble.y, marble.radius, b.x, b.y, b.width, b.height)) {
+      collisions.marbleBridge = b.id;
+    }
+    if (circleRectIntersects(player.x, playerCenterY, playerRadius, b.x, b.y, b.width, b.height)) {
+      collisions.playerBridge = b.id;
+    }
+  }
+
+  collisions.marbleLever = null;
+  collisions.playerLever = null;
+  for (const l of levers) {
+    if (circleRectIntersects(marble.x, marble.y, marble.radius, l.x - 10, l.y - 24, 20, 24)) {
+      collisions.marbleLever = l.id;
+    }
+    if (circleRectIntersects(player.x, playerCenterY, playerRadius, l.x - 10, l.y - 24, 20, 24)) {
+      collisions.playerLever = l.id;
+    }
+  }
+
+  collisions.marbleSlag = slagPools.some((s) =>
+    circleRectIntersects(marble.x, marble.y, marble.radius, s.x, s.y, s.width, s.height)
+  );
+  collisions.playerSlag = slagPools.some((s) =>
+    circleRectIntersects(player.x, playerCenterY, playerRadius, s.x, s.y, s.width, s.height)
+  );
+}
 function applyDialToSelectedBridge() {
   const bridge = getSelectedBridge();
   if (bridge) {
@@ -267,6 +318,8 @@ function update(dt) {
     marble.vx = marble.rollSpeed;
     marble.vy = 0;
   }
+
+  checkCollisions();
 
   for (const p of particles) {
     p.x += p.vx * dt;
@@ -606,7 +659,7 @@ function drawHUD() {
   );
 
   ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
-  ctx.fillRect(12, 12, 290, 64);
+  ctx.fillRect(12, 12, 340, 82);
 
   ctx.fillStyle = "#e2e8f0";
   ctx.font = "13px system-ui, sans-serif";
@@ -618,6 +671,23 @@ function drawHUD() {
     22,
     51
   );
+
+  const { collisions } = gameState;
+  const marbleHit = collisions.marbleSlag
+    ? "Slag"
+    : collisions.marbleBridge
+    ? `Bridge ${collisions.marbleBridge}`
+    : collisions.marbleLever
+    ? `Lever ${collisions.marbleLever}`
+    : "None";
+  const playerHit = collisions.playerLever
+    ? `Lever ${collisions.playerLever}`
+    : collisions.playerBridge
+    ? `Bridge ${collisions.playerBridge}`
+    : "None";
+
+  ctx.fillStyle = collisions.marbleSlag ? "#f87171" : "#38bdf8";
+  ctx.fillText(`Marble: ${marbleHit}  |  Player: ${playerHit}`, 22, 71);
 }
 
 let lastTime = performance.now();
