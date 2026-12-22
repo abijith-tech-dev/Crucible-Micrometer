@@ -50,7 +50,9 @@ const gameState = {
     y: 525,
     minY: 270,
     maxY: 525,
-    speed: 6, // calm starter rise speed
+    interval: 10,
+    countdown: 10,
+    stepAmount: 28,
   },
   collisions: {
     marbleBridge: null,
@@ -262,7 +264,7 @@ function loadLevel(levelNumber) {
       { id: 1, x: 260, y: 310, width: 420, height: 14, tilt: -0.06, targetTilt: 0, step: -3 },
     ];
     gameState.levers = [{ id: 1, x: 300, y: 310, bridgeId: 1, active: false }];
-    gameState.waterLevel = { y: 525, minY: 270, maxY: 525, speed: 6 };
+    gameState.waterLevel = { y: 525, minY: 270, maxY: 525, interval: 10, countdown: 10, stepAmount: 24 };
   } else {
     gameState.marble.x = 95;
     gameState.marble.y = 240;
@@ -279,7 +281,7 @@ function loadLevel(levelNumber) {
       { id: 2, x: 400, y: 300, bridgeId: 2, active: false },
       { id: 3, x: 680, y: 330, bridgeId: 3, active: false },
     ];
-    gameState.waterLevel = { y: 525, minY: 260, maxY: 525, speed: 10 };
+    gameState.waterLevel = { y: 525, minY: 260, maxY: 525, interval: 10, countdown: 10, stepAmount: 32 };
   }
 
   gameState.player.leverIndex = 0;
@@ -308,10 +310,11 @@ function update(dt) {
     }
   }
 
-  // Rise water continuously, then reset for continuous observation
-  waterLevel.y -= waterLevel.speed * dt;
-  if (waterLevel.y < waterLevel.minY) {
-    waterLevel.y = waterLevel.maxY;
+  // Raise water level every 10 seconds
+  waterLevel.countdown -= dt;
+  if (waterLevel.countdown <= 0) {
+    waterLevel.countdown += waterLevel.interval;
+    waterLevel.y = Math.max(waterLevel.minY, waterLevel.y - waterLevel.stepAmount);
   }
 
   // Marble rolling & gravity across bridges
@@ -748,8 +751,9 @@ function drawHUD() {
   ctx.fillText(`Level ${gameState.currentLevel}  |  Status: ${gameState.status}`, 22, 31);
 
   ctx.fillStyle = "#94a3b8";
+  const surgeSec = Math.ceil(Math.max(0, gameState.waterLevel.countdown));
   ctx.fillText(
-    `Water: ${Math.max(0, Math.min(100, waterPct))}%  |  A/D or Arrows: Move between levers`,
+    `Water: ${Math.max(0, Math.min(100, waterPct))}% (Surge in ${surgeSec}s)  |  A/D: Levers`,
     22,
     51
   );
