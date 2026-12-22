@@ -54,6 +54,10 @@ const gameState = {
     countdown: 10,
     stepAmount: 28,
   },
+  coolingCrusts: [
+    { x: 245, y: 246, width: 34, height: 24 },
+    { x: 525, y: 276, width: 34, height: 24 },
+  ],
   collisions: {
     marbleBridge: null,
     marbleLever: null,
@@ -299,7 +303,7 @@ function loadLevel(levelNumber) {
 function update(dt) {
   if (gameState.status !== "playing") return;
 
-  const { player, levers, waterLevel } = gameState;
+  const { player, levers, waterLevel, coolingCrusts } = gameState;
   const targetLever = levers[player.leverIndex];
   if (targetLever) {
     const dx = targetLever.x - player.x;
@@ -307,12 +311,26 @@ function update(dt) {
     const dist = Math.hypot(dx, dy);
     const step = player.moveSpeed * dt;
 
+    let nextPx = player.x;
+    let nextPy = player.y;
     if (dist <= step) {
-      player.x = targetLever.x;
-      player.y = targetLever.y;
+      nextPx = targetLever.x;
+      nextPy = targetLever.y;
     } else {
-      player.x += (dx / dist) * step;
-      player.y += (dy / dist) * step;
+      nextPx = player.x + (dx / dist) * step;
+      nextPy = player.y + (dy / dist) * step;
+    }
+
+    // Block player movement if a cooling slag crust is in the way, forcing reposition
+    const blockedByCrust = coolingCrusts.some((c) =>
+      circleRectIntersects(nextPx, nextPy - 18, 9, c.x, c.y, c.width, c.height)
+    );
+    if (!blockedByCrust) {
+      player.x = nextPx;
+      player.y = nextPy;
+    } else {
+      // Push player back slightly to force repositioning to another lever
+      player.leverIndex = Math.max(0, player.leverIndex - 1);
     }
   }
 
@@ -473,6 +491,24 @@ function drawMoltenSlag(time) {
       ctx.arc(bx, pool.y + 8, Math.max(2, 4 + pulse), 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+}
+
+function drawCoolingCrusts() {
+  for (const c of gameState.coolingCrusts) {
+    ctx.fillStyle = "#292524";
+    ctx.fillRect(c.x, c.y, c.width, c.height);
+
+    ctx.strokeStyle = "#ea580c";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(c.x, c.y, c.width, c.height);
+
+    // Glowing cooling cracks
+    ctx.beginPath();
+    ctx.moveTo(c.x + 5, c.y + 5);
+    ctx.lineTo(c.x + c.width * 0.5, c.y + c.height * 0.6);
+    ctx.lineTo(c.x + c.width - 6, c.y + 8);
+    ctx.stroke();
   }
 }
 
@@ -810,6 +846,7 @@ function gameLoop(now) {
   drawFoundryHall(time);
   drawMoltenSlag(time);
   drawBridges();
+  drawCoolingCrusts();
   drawLevers();
   drawRisingWater(time);
   drawParticles();
