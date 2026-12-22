@@ -16,6 +16,19 @@ const gameState = {
     speed: 220,
     color: "#e2e8f0",
   },
+  levers: [
+    { id: 1, x: 110, y: 300, bridgeId: 1, active: false },
+    { id: 2, x: 390, y: 250, bridgeId: 2, active: false },
+    { id: 3, x: 710, y: 290, bridgeId: 3, active: false },
+    { id: 4, x: 560, y: 375, bridgeId: 5, active: false },
+  ],
+  player: {
+    leverIndex: 0,
+    x: 110,
+    y: 300,
+    moveSpeed: 520,
+    color: "#38bdf8",
+  },
   bridgeSettings: [
     { id: 1, x: 60, y: 300, width: 220, height: 14, tilt: 0 },
     { id: 2, x: 350, y: 250, width: 240, height: 14, tilt: 0 },
@@ -67,6 +80,18 @@ function handleKeyDown(event) {
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(event.code)) {
     event.preventDefault();
   }
+
+  if (!event.repeat && gameState.status === "playing") {
+    if (event.code === "ArrowLeft" || event.code === "KeyA") {
+      gameState.player.leverIndex = Math.max(0, gameState.player.leverIndex - 1);
+    } else if (event.code === "ArrowRight" || event.code === "KeyD") {
+      gameState.player.leverIndex = Math.min(
+        gameState.levers.length - 1,
+        gameState.player.leverIndex + 1
+      );
+    }
+  }
+
   keys.add(event.code);
 }
 
@@ -77,26 +102,22 @@ function handleKeyUp(event) {
 function update(dt) {
   if (gameState.status !== "playing") return;
 
-  const { marble, waterLevel } = gameState;
-  let dx = 0;
-  let dy = 0;
+  const { player, levers, waterLevel } = gameState;
+  const targetLever = levers[player.leverIndex];
+  if (targetLever) {
+    const dx = targetLever.x - player.x;
+    const dy = targetLever.y - player.y;
+    const dist = Math.hypot(dx, dy);
+    const step = player.moveSpeed * dt;
 
-  if (keys.has("ArrowLeft") || keys.has("KeyA")) dx -= 1;
-  if (keys.has("ArrowRight") || keys.has("KeyD")) dx += 1;
-  if (keys.has("ArrowUp") || keys.has("KeyW")) dy -= 1;
-  if (keys.has("ArrowDown") || keys.has("KeyS")) dy += 1;
-
-  if (dx !== 0 && dy !== 0) {
-    const inv = 1 / Math.SQRT2;
-    dx *= inv;
-    dy *= inv;
+    if (dist <= step) {
+      player.x = targetLever.x;
+      player.y = targetLever.y;
+    } else {
+      player.x += (dx / dist) * step;
+      player.y += (dy / dist) * step;
+    }
   }
-
-  marble.x += dx * marble.speed * dt;
-  marble.y += dy * marble.speed * dt;
-
-  marble.x = Math.max(marble.radius, Math.min(LOGICAL_WIDTH - marble.radius, marble.x));
-  marble.y = Math.max(marble.radius, Math.min(LOGICAL_HEIGHT - marble.radius, marble.y));
 
   // Rise water continuously, then reset for continuous observation
   waterLevel.y -= waterLevel.speed * dt;
@@ -298,6 +319,46 @@ function drawParticles() {
   }
 }
 
+function drawLevers() {
+  gameState.levers.forEach((lever, index) => {
+    const isSelected = index === gameState.player.leverIndex;
+
+    // Lever base
+    ctx.fillStyle = isSelected ? "#38bdf8" : "#475569";
+    ctx.fillRect(lever.x - 10, lever.y - 6, 20, 6);
+
+    // Lever arm
+    ctx.strokeStyle = isSelected ? "#bae6fd" : "#94a3b8";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(lever.x, lever.y - 6);
+    ctx.lineTo(lever.x + (lever.active ? 10 : -10), lever.y - 24);
+    ctx.stroke();
+
+    // Lever handle
+    ctx.fillStyle = lever.active ? "#22c55e" : "#f59e0b";
+    ctx.beginPath();
+    ctx.arc(lever.x + (lever.active ? 10 : -10), lever.y - 24, 4, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+
+function drawPlayer() {
+  const { player } = gameState;
+  const px = player.x;
+  const py = player.y - 18;
+
+  // Player body
+  ctx.fillStyle = player.color;
+  ctx.beginPath();
+  ctx.arc(px, py, 9, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
 function drawMarble() {
   const { marble } = gameState;
   ctx.fillStyle = marble.color;
@@ -325,7 +386,11 @@ function drawHUD() {
   ctx.fillText(`Level ${gameState.currentLevel}  |  Status: ${gameState.status}`, 22, 31);
 
   ctx.fillStyle = "#94a3b8";
-  ctx.fillText(`Water: ${Math.max(0, Math.min(100, waterPct))}%  |  Move: WASD / Arrows`, 22, 51);
+  ctx.fillText(
+    `Water: ${Math.max(0, Math.min(100, waterPct))}%  |  A/D or Arrows: Move between levers`,
+    22,
+    51
+  );
 }
 
 let lastTime = performance.now();
@@ -341,9 +406,11 @@ function gameLoop(now) {
   drawFoundryHall(time);
   drawMoltenSlag(time);
   drawBridges();
+  drawLevers();
   drawRisingWater(time);
   drawParticles();
   drawMarble();
+  drawPlayer();
   drawHUD();
 
   requestAnimationFrame(gameLoop);
